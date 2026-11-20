@@ -15,6 +15,8 @@
 // PERFORMANCE OF THIS SOFTWARE.
 //
 
+#pragma once
+
 #include <limits.h>
 #include <stddef.h>
 
@@ -51,4 +53,11 @@ typedef unsigned long  ulong;
 //===-----------------------------------------------------------------------===
 
 #define LEN(arr_) ( sizeof(arr_) / sizeof(arr_[0]) )
+
+//===-----------------------------------------------------------------------===
+// * Allocation: exit() on failure
+//===-----------------------------------------------------------------------===
+
+void* alloc_(ulong size);
+void* realloc_(void* p, ulong newSize);
 

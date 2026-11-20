@@ -26,9 +26,14 @@
 
 typedef enum Token : uint8
 {
-    // * Single byte tokens
+    // * zero-length tokens
     //
-    TOK_EOT     = 0,
+    TOK_ERROR   = 0,
+    TOK_EOT     = 1,
+
+    // * single byte tokens
+    //
+    //   TBD
 
     // * Multi-byte tokens
     //
@@ -52,16 +57,12 @@ typedef struct TokenIterator
 {
     uint8 const*    p;
     uint8 const*    end;
-    uint8           col;
-    uint8           width;
-    uint8           len;
-    bool            valid;
+    Token           type;
+    uint16          len;
+    uint            col;
+    uint            width;
 }
 TokenIterator;
-
-// * tkType
-//
-Token tkType(TokenIterator const it[static 1]);
 
 // * tkStr
 //
@@ -78,7 +79,7 @@ bool tkInit
     TokenIterator it[static 1],
     uint8 const*  tk,
     uint8 const*  end,
-    uint8         col
+    uint          col
 );
 
 // * tkNextInner
@@ -88,4 +89,85 @@ bool tkNextInner(TokenIterator it[static 1]);
 // * tkNext
 //
 bool tkNext(TokenIterator it[static 1]);
+
+//===-----------------------------------------------------------------------===
+//
+// * TokenStream
+//
+//===-----------------------------------------------------------------------===
+
+typedef struct TokenStream
+{
+    uint32  capacity;   // Allocation size minus 8 bytes of this header
+    uint32  length;     // Number of bytes used
+    uint8   data[];
+}
+TokenStream;
+
+static_assert( 4 == alignof(TokenStream) );
+static_assert( 8 ==  sizeof(TokenStream) );
+
+//===-----------------------------------------------------------------------===
+// * TokenStream allocation/deallocation
+//===-----------------------------------------------------------------------===
+
+// * deallocTokenStream
+//
+[[nodiscard]] TokenStream* deallocTokenStream(TokenStream* tokStrm);
+
+// * allocTokenStream
+//
+[[nodiscard]] TokenStream* allocTokenStream(void);
+
+// * reallocTokenStream
+//
+void reallocTokenStream(TokenStream** pTokStrm);
+
+//===-----------------------------------------------------------------------===
+// * TokenStream accessors
+//===-----------------------------------------------------------------------===
+
+// * tokStrmBegin
+//
+uint8 const* tokStrmBegin(TokenStream const* tokStrm);
+
+// * tokStrmEnd
+//
+uint8 const* tokStrmEnd(TokenStream const* tokStrm);
+
+//===-----------------------------------------------------------------------===
+// * TokenStream utilities
+//===-----------------------------------------------------------------------===
+
+// * tokStrmReset
+//
+void tokStrmReset(TokenStream* tokStrm);
+
+//===-----------------------------------------------------------------------===
+// * TokenStream writing
+//===-----------------------------------------------------------------------===
+
+// * tokStrmLiteral
+//
+bool tokStrmLiteral
+(
+    TokenStream**       pTokStrm,
+    Token               type,
+    char const* const   tokBegin,
+    char const* const   tokEnd
+);
+
+// * tokStrmSpace
+//
+bool tokStrmSpace
+(
+    TokenStream**       pTokStrm,
+    Token               type,
+    char const* const   tokBegin,
+    char const* const   tokEnd
+);
+
+// * tokStrmToken
+//
+void tokStrmToken(TokenStream** pTokStrm, Token type);
 

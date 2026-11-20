@@ -32,8 +32,9 @@
 
 typedef enum Operator : uint8
 {
-    EOE     = 1,    // end of expression (precedence = 1)
-    NEGATE  = 4,    // unary             (precedence = 4)
+    OP_INVALID  = 0,
+    OP_EOE      = 1,    // end of expression (precedence = 1)
+    OP_NEGATE   = 4,    // unary             (precedence = 4)
 }
 Operator;
 
@@ -56,8 +57,6 @@ Operation;
 
 typedef struct Cadence
 {
-    uint8       tokens[3*UINT8_MAX];
-
     Operation   ops[UINT8_MAX];
     uint8       optop;
 
@@ -65,21 +64,6 @@ typedef struct Cadence
     uint8       valtop;
 }
 Cadence;
-
-uint8 const* cdtkBegin(Cadence const c[static 1])
-{
-    return c->tokens;
-}
-
-uint8 const* cdtkEnd(Cadence const c[static 1])
-{
-    return c->tokens + sizeof(c->tokens);
-}
-
-uint8* cdtkBeginM(Cadence c[static 1])
-{
-    return c->tokens;
-}
 
 // * Functions
 //
@@ -105,87 +89,78 @@ static void lexError_
     printf("^--- %s\n\n", msg);
 }
 
-bool lex(Cadence *c, uint8 lineLength, char const line[static lineLength])
+// * findDigitsEnd
+//
+char const* findDigitsEnd(char const* p, char const* const end)
 {
-    uint8*             tk    = cdtkBeginM(c);
-    uint8 const* const tkend = cdtkEnd(c);
+    while ( p < end && isDigit(*p) )
+    {
+        ++p;
+    }
 
-    char const* p   = line;
-    char const* end = line + lineLength;
+    return p;
+}
+
+// * findSpaceEnd
+//
+char const* findSpaceEnd(char const* p, char const* const end)
+{
+    while ( p < end && ' ' == *p )
+    {
+        ++p;
+    }
+
+    return p;
+}
+
+//===-----------------------------------------------------------------------===
+// * lex
+//===-----------------------------------------------------------------------===
+
+bool lex(TokenStream** pTokStrm, char const* begin, char const* const end)
+{
+    char const* line = begin;
+    char const* p    = begin;
 
     while ( p < end )
     {
         if ( isDigit(*p) )
         {
-            if ( tkend < tk + 3 )
+            auto tokEnd = findDigitsEnd(p+1, end);
+
+            if ( !tokStrmLiteral(pTokStrm, TOK_INT, p, tokEnd) )
             {
-                lexError_("Token buffer overflow", line, p);
+                lexError_("Token too long", line, p);
                 return false;
             }
 
-            int    val   = (int)*p - '0';
-            uint8* tklen = tk + 1;
-
-            *tk++ = TOK_INT;
-            *tk++ = 1;
-            *tk++ = *p;
-
-            while ( ++p < end && isDigit(*p) )
-            {
-                if ( tk == tkend )
-                {
-                    lexError_("Token buffer overflow", line, p);
-                    return false;
-                }
-
-                if ( INT_MAX / 10 - 9 < val )
-                {
-                    lexError_("Integer overflow", line, p);
-                    return false;
-                }
-
-                val = (val * 10) + (*p - '0');
-
-                *tk++ = *p;
-                ++*tklen;
-            }
+            p = tokEnd;
         }
         else
         {
             switch ( *p )
             {
                 case ' ':
+                {
+                    auto tokEnd = findSpaceEnd(p+1, end);
 
-                    if ( tkend < tk + 2 )
+                    if ( !tokStrmSpace(pTokStrm, TOK_SPACE, p, tokEnd) )
                     {
-                        lexError_("Token buffer overflow", line, p);
+                        lexError_("Space too long", line, p);
                         return false;
                     }
 
-                    uint8* nspc = tk + 1;
-
-                    *tk++ = TOK_SPACE;
-                    *tk++ = 1;
-
-                    while ( ++p < end && ' ' == *p )
-                    {
-                        ++*nspc;
-                    }
-
+                    p = tokEnd;
                     break;
+                }
 
                 case '+':
                 case '-':
                 case '*':
                 case '/':
 
-                    if ( tk == tkend )
-                    {
-                        lexError_("Token buffer overflow", line, p);
-                        return false;
-                    }
-
-                    *tk++ = *p++;
+                    tokStrmToken(pTokStrm, *p);
+                    ++p;
 
                     break;
 
@@ -196,14 +171,6 @@ bool lex(Cadence *c, uint8 lineLength, char const line[static lineLength])
             }
         }
     }
-
-    if ( tk == tkend )
-    {
-        lexError_("Token buffer overflow", line, p);
-        return false;
-    }
-
-    *tk++ = TOK_EOT;
 
     return true;
 }
@@ -220,16 +187,11 @@ void printSpace(uint8 width)
     }
 }
 
-bool cdtkInit(TokenIterator* it, Cadence const c[static 1])
+bool printTokens(TokenStream const* tokStrm)
 {
-    return tkInit( it, cdtkBegin(c), cdtkEnd(c), 0 );
-}
+    TokenIterator it = {};
 
-bool printTokens(Cadence const* c)
-{
-    TokenIterator it;
-
-    if ( !cdtkInit(&it, c) )
+    if ( !tkInit(&it, tokStrmBegin(tokStrm), tokStrmEnd(tokStrm), 0) )
     {
         puts("! Invalid token stream\n");
         return false;
@@ -239,7 +201,7 @@ bool printTokens(Cadence const* c)
 
     while ( !tkIsEnd(&it) )
     {
-        switch ( tkType(&it) )
+        switch ( it.type )
         {
             case TOK_SPACE:
 
@@ -253,7 +215,7 @@ bool printTokens(Cadence const* c)
 
             default:
 
-                putchar( tkType(&it) );
+                putchar( it.type );
                 break;
         }
 
@@ -264,18 +226,18 @@ bool printTokens(Cadence const* c)
         }
     }
 
-    if ( it.p == it.end )
-    {
-        puts("! End of token stream not found\n");
-        return false;
-    }
+    assert( TOK_EOT == it.type && it.p == it.end );
 
-    assert( TOK_EOT == tkType(&it) );
-
-    printf("\n");
+    puts("\n");
 
     return true;
 }
+
+//===-----------------------------------------------------------------------===
+//
+// * Parsing
+//
+//===-----------------------------------------------------------------------===
 
 void parseError_(char const msg[static 1], uint8 pos)
 {
@@ -288,9 +250,9 @@ void parseError_(char const msg[static 1], uint8 pos)
 
 bool parseOperator(Operation op[static 1], TokenIterator tkit[static 1])
 {
-    assert( tkit->valid && 1 == tkit->len );
+    assert( 1 == tkit->len );
 
-    auto const type = (uint8)tkType(tkit);
+    auto const type = (uint8)tkit->type;
 
     switch ( type )
     {
@@ -365,11 +327,9 @@ void printVals(Cadence const c[static 1])
 //
 bool parsePrimary(Cadence c[static 1], TokenIterator tkit[static 1])
 {
-    assert( tkit->valid );
-
     bool negate = false;
 
-    if ( '-' == tkType(tkit) )
+    if ( '-' == tkit->type )
     {
         negate = true;
 
@@ -380,7 +340,7 @@ bool parsePrimary(Cadence c[static 1], TokenIterator tkit[static 1])
         }
     }
 
-    if ( TOK_INT != tkType(tkit) )
+    if ( TOK_INT != tkit->type )
     {
         parseError_("Expected primary expression", tkit->col);
         return false;
@@ -488,34 +448,26 @@ void binOp(Cadence c[static 1])
 
 // * parse
 //
-bool parse(Cadence c[static 1])
+bool parse(Cadence c[static 1], TokenIterator it[static 1])
 {
     c->optop  = 0;
     c->valtop = 0;
 
-    TokenIterator it;
-
-    if ( !cdtkInit(&it, c) )
-    {
-        puts("! Invalid token stream\n");
-        return false;
-    }
-
-    if ( !pushOp(c, (Operation){ EOE, 1 }) )
+    if ( !pushOp(c, (Operation){ OP_EOE, 1 }) )
     {
         return false;
     }
 
-    if ( !parsePrimary(c, &it) )
+    if ( !parsePrimary(c, it) )
     {
         return false;
     }
 
-    while ( !tkIsEnd(&it) )
+    while ( !tkIsEnd(it) )
     {
         Operation op;
 
-        if ( !parseOperator(&op, &it) )
+        if ( !parseOperator(&op, it) )
         {
             return false;
         }
@@ -534,7 +486,7 @@ bool parse(Cadence c[static 1])
             return false;
         }
 
-        if ( !parsePrimary(c, &it) )
+        if ( !parsePrimary(c, it) )
         {
             return false;
         }
@@ -559,11 +511,7 @@ bool parse(Cadence c[static 1])
 int main( [[maybe_unused]]  int const  argc,
           [[maybe_unused]] char const* argv[argc+1] )
 {
-    Cadence* c = calloc( 1, sizeof(Cadence) );
-
-    if ( nullptr == c ) {
-        return EXIT_FAILURE;
-    }
+    auto tokStrm = allocTokenStream();
 
     size_t lineCapacity = 0;
     char*  line         = nullptr;
@@ -571,6 +519,8 @@ int main( [[maybe_unused]]  int const  argc,
 
     for ( ;; )
     {
+        tokStrmReset(tokStrm);
+
         printf("> ");
 
         auto len = getline(&line, &lineCapacity, stdin);
@@ -601,12 +551,6 @@ int main( [[maybe_unused]]  int const  argc,
         //
         line[--len] = '\0';
 
-        if ( UINT8_MAX < len )
-        {
-            puts("! Line too long\n");
-            continue;
-        }
-
         // * Shell commands
         //
         if ( 1 == len )
@@ -618,10 +562,10 @@ int main( [[maybe_unused]]  int const  argc,
 
         // * Lex
         //
-        if ( lex(c, (uint8)len, line) )
+        if ( lex(&tokStrm, line, line+len) )
         {
-            parse(c);
-            //printTokens(c);
+            // parse(c);
+            printTokens(tokStrm);
         }
     }
 
@@ -632,8 +576,7 @@ int main( [[maybe_unused]]  int const  argc,
     free(line);
     line = nullptr;
 
-    free(c);
-    c = nullptr;
+    tokStrm = deallocTokenStream(tokStrm);
 
     return result;
 }
