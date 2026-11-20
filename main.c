@@ -16,6 +16,8 @@
 //
 
 #include <Common.h>
+#include <PascalString.h>
+#include <Token.h>
 
 #include <assert.h>
 #include <stdio.h>
@@ -23,53 +25,6 @@
 
 #include <stdint.h>
 #include <string.h>
-
-//===-----------------------------------------------------------------------===
-// * PascalString
-//===-----------------------------------------------------------------------===
-
-typedef struct PascalString
-{
-    uint8   len;
-    char    text[];
-}
-PascalString;
-
-static_assert( 1 == sizeof(PascalString) );
-
-// * printPStr
-//
-void printPStr(PascalString const* pstr)
-{
-    printf("%.*s", (int)pstr->len, pstr->text);
-}
-
-//===-----------------------------------------------------------------------===
-// * Token
-//===-----------------------------------------------------------------------===
-
-typedef enum Token : uint8
-{
-    // * Two byte tokens
-    //
-    SPACE   = 1,    // + # of spaces
-
-    // * Multi-byte tokens
-    //
-    INT     = 2,    // + len + [text]
-
-    // * Single byte tokens
-    //
-    EOT     = 0xff
-}
-Token;
-
-// * isWhiteSpace
-//
-bool isWhiteSpace(Token type)
-{
-    return type <= SPACE;
-}
 
 //===-----------------------------------------------------------------------===
 // * Operator
@@ -126,11 +81,6 @@ uint8* cdtkBeginM(Cadence c[static 1])
     return c->tokens;
 }
 
-uint8* cdtkEndM(Cadence c[static 1])
-{
-    return c->tokens + sizeof(c->tokens);
-}
-
 // * Functions
 //
 bool isDigit(char ch)
@@ -157,8 +107,8 @@ static void lexError_
 
 bool lex(Cadence *c, uint8 lineLength, char const line[static lineLength])
 {
-    uint8*       tk    = cdtkBeginM(c);
-    uint8 const* tkend = cdtkEndM(c);
+    uint8*             tk    = cdtkBeginM(c);
+    uint8 const* const tkend = cdtkEnd(c);
 
     char const* p   = line;
     char const* end = line + lineLength;
@@ -176,7 +126,7 @@ bool lex(Cadence *c, uint8 lineLength, char const line[static lineLength])
             int    val   = (int)*p - '0';
             uint8* tklen = tk + 1;
 
-            *tk++ = INT;
+            *tk++ = TOK_INT;
             *tk++ = 1;
             *tk++ = *p;
 
@@ -214,7 +164,7 @@ bool lex(Cadence *c, uint8 lineLength, char const line[static lineLength])
 
                     uint8* nspc = tk + 1;
 
-                    *tk++ = SPACE;
+                    *tk++ = TOK_SPACE;
                     *tk++ = 1;
 
                     while ( ++p < end && ' ' == *p )
@@ -253,132 +203,9 @@ bool lex(Cadence *c, uint8 lineLength, char const line[static lineLength])
         return false;
     }
 
-    *tk++ = EOT;
+    *tk++ = TOK_EOT;
 
     return true;
-}
-
-//===-----------------------------------------------------------------------===
-// * TokenIterator
-//===-----------------------------------------------------------------------===
-
-typedef struct TokenIterator
-{
-    uint8 const*    tk;
-    uint8 const*    end;
-    uint8           col;
-    uint8           width;
-    uint8           len;
-    bool            valid;
-}
-TokenIterator;
-
-// * tkIsEnd
-//
-bool tkIsEnd(TokenIterator const it[static 1])
-{
-    return ( it->end <= it->tk || EOT == it->tk[0] );
-}
-
-// * tkInit
-//
-bool tkInit
-(
-    TokenIterator it[static 1],
-    uint8 const*  tk,
-    uint8 const*  end,
-    uint8         col
-)
-{
-    it->tk    = tk;
-    it->end   = end;
-    it->col   = col;
-    it->width = 0;
-    it->len   = 0;
-    it->valid = false;
-
-    if ( end <= tk ) {
-        return false;
-    }
-
-    auto const type = tk[0];
-
-    if ( type <= SPACE )
-    {
-        if ( end < tk + 2 ) {
-            puts("! Invalid SPACE encoding\n");
-            return false;
-        }
-
-        it->width = tk[1];
-        it->len   = 2;
-        it->valid = true;
-    }
-    else if ( type <= INT )
-    {
-        if ( end < tk + 3 || end < tk + 2 + tk[1] ) {
-            return false;
-        }
-
-        it->width = tk[1];
-        it->len   = 2 + it->width;
-        it->valid = true;
-    }
-    else
-    {
-        switch ( it->tk[0] )
-        {
-            case '+':
-            case '-':
-            case '*':
-            case '/':
-            case EOT:
-
-                it->width = 1;
-                it->len   = 1;
-                it->valid = true;
-
-                break;
-
-            default:
-                return false;
-        }
-    }
-
-    return it->valid;
-}
-
-// * tkNextInner
-//
-bool tkNextInner(TokenIterator it[static 1])
-{
-    if ( tkIsEnd(it) ) {
-        return false;
-    }
-
-    return tkInit( it, it->tk + it->len, it->end,
-                   it->col + it->width );
-}
-
-// * tkNext
-//
-bool tkNext(TokenIterator it[static 1])
-{
-    if ( !tkNextInner(it) ) {
-        return false;
-    }
-
-    if ( !isWhiteSpace(it->tk[0]) ) {
-        return true;
-    }
-
-    if ( !tkNextInner(it) ) {
-        return false;
-    }
-
-    assert( !isWhiteSpace(it->tk[0]) );
-
-    return !isWhiteSpace(it->tk[0]);
 }
 
 //===-----------------------------------------------------------------------===
@@ -398,18 +225,6 @@ bool cdtkInit(TokenIterator* it, Cadence const c[static 1])
     return tkInit( it, cdtkBegin(c), cdtkEnd(c), 0 );
 }
 
-Token tkType(TokenIterator const it[static 1])
-{
-    return it->tk[0];
-}
-
-PascalString const* tkStr(TokenIterator const it[static 1])
-{
-    assert( it->valid && INT == tkType(it) );
-
-    return (PascalString const*)(it->tk + 1);
-}
-
 bool printTokens(Cadence const* c)
 {
     TokenIterator it;
@@ -424,14 +239,14 @@ bool printTokens(Cadence const* c)
 
     while ( !tkIsEnd(&it) )
     {
-        switch ( it.tk[0] )
+        switch ( tkType(&it) )
         {
-            case SPACE:
+            case TOK_SPACE:
 
                 printSpace(it.width);
                 break;
 
-            case INT:
+            case TOK_INT:
 
                 printPStr( tkStr(&it) );
                 break;
@@ -449,13 +264,13 @@ bool printTokens(Cadence const* c)
         }
     }
 
-    if ( it.tk == it.end )
+    if ( it.p == it.end )
     {
         puts("! End of token stream not found\n");
         return false;
     }
 
-    assert( EOT == tkType(&it) );
+    assert( TOK_EOT == tkType(&it) );
 
     printf("\n");
 
@@ -565,17 +380,17 @@ bool parsePrimary(Cadence c[static 1], TokenIterator tkit[static 1])
         }
     }
 
-    if ( INT != tkType(tkit) )
+    if ( TOK_INT != tkType(tkit) )
     {
         parseError_("Expected primary expression", tkit->col);
         return false;
     }
 
-    printf("  %.*s\n", (int)tkit->width, tkit->tk + 2);
+    printf("  %.*s\n", tkit->width, tkit->p + 2);
 
     int val = 0;
 
-    for ( char const* p = (char const*)(tkit->tk + 2), * end = p + tkit->width ;
+    for ( char const* p = (char const*)(tkit->p + 2), * end = p + tkit->width ;
             p < end; ++p )
     {
         assert( isDigit(*p) && val <= INT_MAX / 10 - 9 );
