@@ -18,6 +18,7 @@
 #include <Common.h>
 #include <PascalString.h>
 #include <Token.h>
+#include <Lex.h>
 
 #include <assert.h>
 #include <stdio.h>
@@ -65,185 +66,25 @@ typedef struct Cadence
 }
 Cadence;
 
-// * Functions
-//
-bool isDigit(char ch)
-{
-    return ( '0' <= ch && ch <= '9' );
-}
-
-static void lexError_
-(
-    char const  msg[static 1],
-    char const* line,
-    char const* pos
-)
-{
-    printf("! ");
-
-    for (char const* p = line; p < pos; ++p)
-    {
-        putchar(' ');
-    }
-
-    printf("^--- %s\n\n", msg);
-}
-
-// * findDigitsEnd
-//
-char const* findDigitsEnd(char const* p, char const* const end)
-{
-    while ( p < end && isDigit(*p) )
-    {
-        ++p;
-    }
-
-    return p;
-}
-
-// * findSpaceEnd
-//
-char const* findSpaceEnd(char const* p, char const* const end)
-{
-    while ( p < end && ' ' == *p )
-    {
-        ++p;
-    }
-
-    return p;
-}
-
-//===-----------------------------------------------------------------------===
-// * lex
-//===-----------------------------------------------------------------------===
-
-bool lex(TokenStream** pTokStrm, char const* begin, char const* const end)
-{
-    char const* line = begin;
-    char const* p    = begin;
-
-    while ( p < end )
-    {
-        if ( isDigit(*p) )
-        {
-            auto tokEnd = findDigitsEnd(p+1, end);
-
-            if ( !tokStrmLiteral(pTokStrm, TOK_INT, p, tokEnd) )
-            {
-                lexError_("Token too long", line, p);
-                return false;
-            }
-
-            p = tokEnd;
-        }
-        else
-        {
-            switch ( *p )
-            {
-                case ' ':
-                {
-                    auto tokEnd = findSpaceEnd(p+1, end);
-
-                    if ( !tokStrmSpace(pTokStrm, TOK_SPACE, p, tokEnd) )
-                    {
-                        lexError_("Space too long", line, p);
-                        return false;
-                    }
-
-                    p = tokEnd;
-                    break;
-                }
-
-                case '+':
-                case '-':
-                case '*':
-                case '/':
-
-                    tokStrmToken(pTokStrm, *p);
-                    ++p;
-
-                    break;
-
-                default:
-
-                    lexError_("Unrecognized text", line, p);
-                    return false;
-            }
-        }
-    }
-
-    return true;
-}
-
-//===-----------------------------------------------------------------------===
-// * printTokens
-//===-----------------------------------------------------------------------===
-
-void printSpace(uint8 width)
-{
-    for ( uint8 ii = 0; ii < width; ++ii )
-    {
-        putchar(' ');
-    }
-}
-
-bool printTokens(TokenStream const* tokStrm)
-{
-    TokenIterator it = {};
-
-    if ( !tkInit(&it, tokStrmBegin(tokStrm), tokStrmEnd(tokStrm), 0) )
-    {
-        puts("! Invalid token stream\n");
-        return false;
-    }
-
-    printSpace(2);
-
-    while ( !tkIsEnd(&it) )
-    {
-        switch ( it.type )
-        {
-            case TOK_SPACE:
-
-                printSpace(it.width);
-                break;
-
-            case TOK_INT:
-
-                printPStr( tkStr(&it) );
-                break;
-
-            default:
-
-                putchar( it.type );
-                break;
-        }
-
-        if ( !tkNextInner(&it) )
-        {
-            puts("! Invalid token encoding\n");
-            return false;
-        }
-    }
-
-    assert( TOK_EOT == it.type && it.p == it.end );
-
-    puts("\n");
-
-    return true;
-}
-
 //===-----------------------------------------------------------------------===
 //
 // * Parsing
 //
 //===-----------------------------------------------------------------------===
 
-void parseError_(char const msg[static 1], uint8 pos)
+static void printSpace_(uint width)
+{
+    for ( uint ii = 0; ii < width; ++ii )
+    {
+        putchar(' ');
+    }
+}
+
+void parseError_(char const msg[static 1], uint pos)
 {
     printf("! ");
 
-    printSpace(pos);
+    printSpace_(pos);
 
     printf("^--- %s\n\n", msg);
 }

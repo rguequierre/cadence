@@ -28,7 +28,7 @@ typedef enum Token : uint8
 {
     // * zero-length tokens
     //
-    TOK_ERROR   = 0,
+    TOK_INVALID = 0,
     TOK_EOT     = 1,
 
     // * single byte tokens
@@ -121,7 +121,7 @@ static_assert( 8 ==  sizeof(TokenStream) );
 
 // * reallocTokenStream
 //
-void reallocTokenStream(TokenStream** pTokStrm);
+[[nodiscard]] TokenStream* reallocTokenStream(TokenStream** pTokStrm);
 
 //===-----------------------------------------------------------------------===
 // * TokenStream accessors
@@ -170,4 +170,10 @@ bool tokStrmSpace
 // * tokStrmToken
 //
 void tokStrmToken(TokenStream** pTokStrm, Token type);
+
+//===-----------------------------------------------------------------------===
+// * printTokens
+//===-----------------------------------------------------------------------===
+
+bool printTokens(TokenStream const* tokStrm);
 

@@ -73,7 +73,7 @@ bool tkInit
 {
     it->p     = tk;
     it->end   = end;
-    it->type  = TOK_ERROR;
+    it->type  = TOK_INVALID;
     it->len   = 0;
     it->col   = col;
     it->width = 0;
@@ -208,9 +208,10 @@ bool tkNext(TokenIterator it[static 1])
 
 // * reallocTokenStream
 //
-void reallocTokenStream(TokenStream** pTokStrm)
+[[nodiscard]] TokenStream* reallocTokenStream(TokenStream** pTokStrm)
 {
-    uint32 const currentSize = sizeof(TokenStream) + (*pTokStrm)->capacity;
+    TokenStream* tokStrm     = *pTokStrm;
+    uint32 const currentSize = sizeof(TokenStream) + tokStrm->capacity;
 
     if ( UINT32_MAX / 2 < currentSize )
     {
@@ -220,9 +221,12 @@ void reallocTokenStream(TokenStream** pTokStrm)
 
     uint32 const newSize = currentSize * 2;
 
-    *pTokStrm = realloc_(*pTokStrm, newSize);
+    tokStrm = realloc_(tokStrm, newSize);
 
-    (*pTokStrm)->capacity = newSize - sizeof(TokenStream);
+    tokStrm->capacity = newSize - sizeof(TokenStream);
+    *pTokStrm         = tokStrm;
+
+    return tokStrm;
 }
 
 //===-----------------------------------------------------------------------===
@@ -287,23 +291,24 @@ bool tokStrmLiteral
 
     // * Ensure capacity (and exit on realloc failure)
     //
-    ulong const encodeLength = 2 + tokLength;
+    TokenStream* tokStrm      = *pTokStrm;
+    ulong const  encodeLength = 2 + tokLength;
 
-    if ( (*pTokStrm)->capacity - (*pTokStrm)->length < encodeLength )
+    if ( tokStrm->capacity - tokStrm->length < encodeLength )
     {
-        reallocTokenStream(pTokStrm);
+        tokStrm = reallocTokenStream(pTokStrm);
     }
 
     // * Encode
     //
-    uint8* p = (*pTokStrm)->data + (*pTokStrm)->length;
+    uint8* p = tokStrm->data + tokStrm->length;
 
     p[0] = type;
     p[1] = (uint8)tokLength;
 
     memcpy(p+2, tokBegin, tokLength);
 
-    (*pTokStrm)->length += encodeLength;
+    tokStrm->length += encodeLength;
 
     return true;
 }
@@ -337,21 +342,22 @@ bool tokStrmSpace
 
     // * Ensure capacity (and exit on realloc failure)
     //
-    ulong const encodeLength = 2;
+    TokenStream* tokStrm      = *pTokStrm;
+    ulong const  encodeLength = 2;
 
-    if ( (*pTokStrm)->capacity - (*pTokStrm)->length < encodeLength )
+    if ( tokStrm->capacity - tokStrm->length < encodeLength )
     {
-        reallocTokenStream(pTokStrm);
+        tokStrm = reallocTokenStream(pTokStrm);
     }
 
     // * Encode
     //
-    uint8* p = (*pTokStrm)->data + (*pTokStrm)->length;
+    uint8* p = tokStrm->data + tokStrm->length;
 
     p[0] = type;
     p[1] = (uint8)tokWidth;
 
-    (*pTokStrm)->length += encodeLength;
+    tokStrm->length += encodeLength;
 
     return true;
 }
@@ -362,19 +368,78 @@ void tokStrmToken(TokenStream** pTokStrm, Token type)
 {
     // * Ensure capacity (and exit on realloc failure)
     //
-    ulong const encodeLength = 1;
+    TokenStream* tokStrm      = *pTokStrm;
+    ulong const  encodeLength = 1;
 
-    if ( (*pTokStrm)->capacity - (*pTokStrm)->length < encodeLength )
+    if ( tokStrm->capacity - tokStrm->length < encodeLength )
     {
-        reallocTokenStream(pTokStrm);
+        tokStrm = reallocTokenStream(pTokStrm);
     }
 
     // * Encode
     //
-    uint8* p = (*pTokStrm)->data + (*pTokStrm)->length;
+    uint8* p = tokStrm->data + tokStrm->length;
 
     p[0] = type;
 
-    (*pTokStrm)->length += encodeLength;
+    tokStrm->length += encodeLength;
+}
+
+//===-----------------------------------------------------------------------===
+// * printTokens
+//===-----------------------------------------------------------------------===
+
+static void printSpace_(uint width)
+{
+    for ( uint ii = 0; ii < width; ++ii )
+    {
+        putchar(' ');
+    }
+}
+
+bool printTokens(TokenStream const* tokStrm)
+{
+    TokenIterator it = {};
+
+    if ( !tkInit(&it, tokStrmBegin(tokStrm), tokStrmEnd(tokStrm), 0) )
+    {
+        puts("! Invalid token stream\n");
+        return false;
+    }
+
+    printSpace_(2);
+
+    while ( !tkIsEnd(&it) )
+    {
+        switch ( it.type )
+        {
+            case TOK_SPACE:
+
+                printSpace_(it.width);
+                break;
+
+            case TOK_INT:
+
+                printPStr( tkStr(&it) );
+                break;
+
+            default:
+
+                putchar( it.type );
+                break;
+        }
+
+        if ( !tkNextInner(&it) )
+        {
+            puts("! Invalid token encoding\n");
+            return false;
+        }
+    }
+
+    assert( TOK_EOT == it.type && it.p == it.end );
+
+    puts("\n");
+
+    return true;
 }
 
