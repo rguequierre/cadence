@@ -251,6 +251,13 @@ uint8 const* tokStrmEnd(TokenStream const* tokStrm)
 // * TokenStream utilities
 //===-----------------------------------------------------------------------===
 
+// * tokStrmIterate
+//
+bool tokStrmIterate(TokenStream const* tokStrm, TokenIterator* it)
+{
+    return tkInit(it, tokStrmBegin(tokStrm), tokStrmEnd(tokStrm), 0);
+}
+
 // * tokStrmReset
 //
 void tokStrmReset(TokenStream* tokStrm)
@@ -401,7 +408,7 @@ bool printTokens(TokenStream const* tokStrm)
 {
     TokenIterator it = {};
 
-    if ( !tkInit(&it, tokStrmBegin(tokStrm), tokStrmEnd(tokStrm), 0) )
+    if ( !tokStrmIterate(tokStrm, &it) )
     {
         puts("! Invalid token stream\n");
         return false;

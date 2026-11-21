@@ -28,27 +28,25 @@
 #include <string.h>
 
 //===-----------------------------------------------------------------------===
-// * Operator
+// * BinaryOperator
 //===-----------------------------------------------------------------------===
 
-typedef enum Operator : uint8
+typedef enum BinaryOperator : uint8
 {
-    OP_INVALID  = 0,
-    OP_EOE      = 1,    // end of expression (precedence = 1)
-    OP_NEGATE   = 4,    // unary             (precedence = 4)
+    BINOP_INVALID   = 0,
 }
-Operator;
+BinaryOperator;
 
 //===-----------------------------------------------------------------------===
-// * Operation
+// * ReorderOp
 //===-----------------------------------------------------------------------===
 
-typedef struct Operation
+typedef struct ReorderOp
 {
-    Operator    type;
-    uint8       precedence;
+    BinaryOperator  type;
+    uint8           precedence;
 }
-Operation;
+ReorderOp;
 
 //===-----------------------------------------------------------------------===
 //
@@ -58,13 +56,122 @@ Operation;
 
 typedef struct Cadence
 {
-    Operation   ops[UINT8_MAX];
-    uint8       optop;
+    ReorderOp   reorderOps[UINT8_MAX];
+    uint8       reorderTop;
 
     int         vals[UINT8_MAX];
-    uint8       valtop;
+    uint8       valTop;
 }
 Cadence;
+
+// * Value stack
+//
+bool pushVal(Cadence* c, int val)
+{
+    if ( UINT8_MAX - 1 <= c->valTop ) 
+    {
+        puts("! Too many values\n");
+        return false;
+    }
+
+    c->vals[c->valTop] = val;
+    ++c->valTop;
+
+    return true;
+}
+
+// * printVals
+//
+void printVals(Cadence const* c)
+{
+    if ( 0 == c->valTop ) {
+        return;
+    }
+
+    printf("%d", c->vals[0]);
+
+    for (uint8 iv = 1; iv < c->valTop; ++iv)
+    {
+        printf(", %d", c->vals[iv]);
+    }
+}
+
+// * Reorder operation stack
+//
+bool reorderEmpty(Cadence const* c)
+{
+    return 0 == c->reorderTop;
+}
+
+bool pushReorderOp(Cadence* c, ReorderOp const* op)
+{
+    if ( UINT8_MAX - 1 <= c->reorderTop )
+    {
+        puts("! Too many reorder operations\n");
+        return false;
+    }
+
+    c->reorderOps[c->reorderTop] = *op;
+    ++c->reorderTop;
+
+    return true;
+}
+
+void reorderTop(Cadence const* c, ReorderOp* op)
+{
+    assert( !reorderEmpty(c) );
+
+    *op = c->reorderOps[c->reorderTop-1];
+}
+
+// * binOp
+//
+void binOp(Cadence* c)
+{
+    assert( !reorderEmpty(c) && 2 <= c->valTop );
+
+    int  const rhs = c->vals[c->valTop-1];
+    int  const lhs = c->vals[c->valTop-2];
+    auto const op  = c->reorderOps[c->reorderTop-1];
+
+    printf("   %c      : ", (char)op.type);
+    printVals(c);
+
+    int result = 0;
+
+    switch ( (uint8)op.type )
+    {
+        case '+':
+            result = lhs + rhs;
+            break;
+
+        case '-':
+            result = lhs - rhs;
+            break;
+
+        case '*':
+            result = lhs * rhs;
+            break;
+
+        case '/':
+            result = lhs / rhs;
+            break;
+
+        default:
+
+            assert( false );
+            exit(EXIT_FAILURE);
+    }
+
+    c->reorderTop -= 1;
+    c->valTop     -= 1;
+
+    c->vals[c->valTop-1] = result;
+
+    printf(" : ");
+    printVals(c);
+    printf("\n");
+}
 
 //===-----------------------------------------------------------------------===
 //
@@ -80,7 +187,7 @@ static void printSpace_(uint width)
     }
 }
 
-void parseError_(char const msg[static 1], uint pos)
+void parseError_(char const* msg, uint pos)
 {
     printf("! ");
 
@@ -89,7 +196,7 @@ void parseError_(char const msg[static 1], uint pos)
     printf("^--- %s\n\n", msg);
 }
 
-bool parseOperator(Operation op[static 1], TokenIterator tkit[static 1])
+bool parseBinaryOperator(ReorderOp* op, TokenIterator* tkit)
 {
     assert( 1 == tkit->len );
 
@@ -130,38 +237,6 @@ bool parseOperator(Operation op[static 1], TokenIterator tkit[static 1])
     }
 
     return true;
-}
-
-// * Value stack
-//
-bool pushVal(Cadence c[static 1], int val)
-{
-    if ( UINT8_MAX - 1 <= c->valtop ) 
-    {
-        puts("! Too many values\n");
-        return false;
-    }
-
-    c->vals[c->valtop] = val;
-    ++c->valtop;
-
-    return true;
-}
-
-// * printVals
-//
-void printVals(Cadence const c[static 1])
-{
-    if ( 0 == c->valtop ) {
-        return;
-    }
-
-    printf("%d", c->vals[0]);
-
-    for (uint8 iv = 1; iv < c->valtop; ++iv)
-    {
-        printf(", %d", c->vals[iv]);
-    }
 }
 
 // * parsePrimary
@@ -209,7 +284,7 @@ bool parsePrimary(Cadence c[static 1], TokenIterator tkit[static 1])
         printf("   NEGATE : ");
         printVals(c);
 
-        c->vals[c->valtop-1] = -c->vals[c->valtop-1];
+        c->vals[c->valTop-1] = -c->vals[c->valTop-1];
 
         printf(" : ");
         printVals(c);
@@ -225,79 +300,12 @@ bool parsePrimary(Cadence c[static 1], TokenIterator tkit[static 1])
     return true;
 }
 
-// * Operation stack
-//
-bool pushOp(Cadence c[static 1], Operation op)
-{
-    if ( UINT8_MAX - 1 <= c->optop )
-    {
-        puts("! Too many operations\n");
-        return false;
-    }
-
-    c->ops[c->optop] = op;
-    ++c->optop;
-
-    return true;
-}
-
-// * binOp
-//
-void binOp(Cadence c[static 1])
-{
-    assert( 2 <= c->optop && 2 <= c->valtop );
-
-    auto const top = c->ops + --c->optop;
-
-    printf("   %c      : ", (char)top->type);
-    printVals(c);
-
-    --c->valtop;
-
-    switch ( (uint8)top->type )
-    {
-        case '+':
-            c->vals[c->valtop-1] = c->vals[c->valtop-1] 
-                                 + c->vals[c->valtop];
-            break;
-
-        case '-':
-            c->vals[c->valtop-1] = c->vals[c->valtop-1] 
-                                 - c->vals[c->valtop];
-            break;
-
-        case '*':
-            c->vals[c->valtop-1] = c->vals[c->valtop-1] 
-                                 * c->vals[c->valtop];
-            break;
-
-        case '/':
-            c->vals[c->valtop-1] = c->vals[c->valtop-1] 
-                                 / c->vals[c->valtop];
-            break;
-
-        default:
-
-            assert( false );
-            exit(EXIT_FAILURE);
-    }
-
-    printf(" : ");
-    printVals(c);
-    printf("\n");
-}
-
 // * parse
 //
-bool parse(Cadence c[static 1], TokenIterator it[static 1])
+bool parse(Cadence* c, TokenIterator* it)
 {
-    c->optop  = 0;
-    c->valtop = 0;
-
-    if ( !pushOp(c, (Operation){ OP_EOE, 1 }) )
-    {
-        return false;
-    }
+    c->reorderTop = 0;
+    c->valTop     = 0;
 
     if ( !parsePrimary(c, it) )
     {
@@ -306,23 +314,28 @@ bool parse(Cadence c[static 1], TokenIterator it[static 1])
 
     while ( !tkIsEnd(it) )
     {
-        Operation op;
+        ReorderOp currOp = { BINOP_INVALID, 0 };
 
-        if ( !parseOperator(&op, it) )
+        if ( !parseBinaryOperator(&currOp, it) )
         {
             return false;
         }
 
-        assert( c->ops[0].precedence < op.precedence );
-
-        for ( auto top = c->ops + c->optop - 1 ; 
-                top->precedence >= op.precedence ;
-                top = c->ops + c->optop - 1 )
+        while ( !reorderEmpty(c) )
         {
+            ReorderOp top;
+
+            reorderTop(c, &top);
+
+            if ( top.precedence < currOp.precedence )
+            {
+                break;
+            }
+
             binOp(c);
         }
 
-        if ( !pushOp(c, op) )
+        if ( !pushReorderOp(c, &currOp) )
         {
             return false;
         }
@@ -333,9 +346,7 @@ bool parse(Cadence c[static 1], TokenIterator it[static 1])
         }
     }
 
-    assert( 1 <= c->optop );
-
-    while ( 1 < c->optop )
+    while ( !reorderEmpty(c) )
     {
         binOp(c);
     }
@@ -353,6 +364,8 @@ int main( [[maybe_unused]]  int const  argc,
           [[maybe_unused]] char const* argv[argc+1] )
 {
     auto tokStrm = allocTokenStream();
+
+    Cadence c = {};
 
     size_t lineCapacity = 0;
     char*  line         = nullptr;
@@ -405,8 +418,17 @@ int main( [[maybe_unused]]  int const  argc,
         //
         if ( lex(&tokStrm, line, line+len) )
         {
-            // parse(c);
-            printTokens(tokStrm);
+            TokenIterator it = {};
+
+            if ( !tokStrmIterate(tokStrm, &it) )
+            {
+                puts("! Invalid token stream\n");
+                exit(EXIT_FAILURE);
+            }
+
+            parse(&c, &it);
+
+            // printTokens(tokStrm);
         }
     }
 

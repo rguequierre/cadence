@@ -139,6 +139,10 @@ uint8 const* tokStrmEnd(TokenStream const* tokStrm);
 // * TokenStream utilities
 //===-----------------------------------------------------------------------===
 
+// * tokStrmIterate
+//
+bool tokStrmIterate(TokenStream const* tokStrm, TokenIterator* it);
+
 // * tokStrmReset
 //
 void tokStrmReset(TokenStream* tokStrm);
