@@ -365,6 +365,10 @@ int main( [[maybe_unused]]  int const  argc,
 {
     auto tokStrm = allocTokenStream();
 
+    if ( nullptr == tokStrm ) {
+        return EXIT_FAILURE;
+    }
+
     Cadence c = {};
 
     size_t lineCapacity = 0;

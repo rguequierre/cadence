@@ -3,7 +3,7 @@ target = cadence
 
 cflags = -std=c23 -funsigned-char -I. -Wall -Wextra
 lflags =
-objects = main.o Common.o PascalString.o Token.o Lex.o
+objects = main.o PascalString.o Token.o Lex.o
 
 $(target): $(objects)
 	cc -o $(target) $(lflags) $(objects)

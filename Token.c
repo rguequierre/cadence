@@ -194,11 +194,8 @@ bool tkNext(TokenIterator it[static 1])
     //   returned by getpagesize(), because it is impossible to know
     //   if someone might some day decide to use large pages
     //
-    //   Use allocation functions that exit on failure -
-    //   a non-recoverable situation
-    //
     uint32 const defaultSize = 4096;
-    TokenStream* tokStrm     = alloc_(defaultSize);
+    TokenStream* tokStrm     = malloc(defaultSize);
 
     tokStrm->capacity = defaultSize - sizeof(TokenStream);
     tokStrm->length   = 0;
@@ -208,23 +205,31 @@ bool tkNext(TokenIterator it[static 1])
 
 // * reallocTokenStream
 //
-[[nodiscard]] TokenStream* reallocTokenStream(TokenStream** pTokStrm)
+[[nodiscard]] TokenStream* reallocTokenStream(TokenStream* tokStrm)
 {
-    TokenStream* tokStrm     = *pTokStrm;
+    // * Validate new size
+    //
     uint32 const currentSize = sizeof(TokenStream) + tokStrm->capacity;
 
     if ( UINT32_MAX / 2 < currentSize )
     {
-        fprintf(stderr, "! Token stream too large to reallocate\n\n");
-        exit(EXIT_FAILURE);
+        return nullptr;
     }
 
+    // * Reallocate
+    //
     uint32 const newSize = currentSize * 2;
 
-    tokStrm = realloc_(tokStrm, newSize);
+    tokStrm = realloc(tokStrm, newSize);
 
+    if ( nullptr == tokStrm )
+    {
+        return nullptr;
+    }
+
+    // * Update capacity
+    //
     tokStrm->capacity = newSize - sizeof(TokenStream);
-    *pTokStrm         = tokStrm;
 
     return tokStrm;
 }
@@ -281,12 +286,6 @@ bool tokStrmLiteral
 {
     assert( tokBegin < tokEnd );
 
-    if ( tokEnd <= tokBegin )
-    {
-        fprintf(stderr, "! Logic error: tokStrmLiteral: end <= begin\n\n");
-        exit(EXIT_FAILURE);
-    }
-
     // * Validate length
     //
     ulong const tokLength = tokEnd - tokBegin;
@@ -296,14 +295,21 @@ bool tokStrmLiteral
         return false;
     }
 
-    // * Ensure capacity (and exit on realloc failure)
+    // * Ensure capacity
     //
     TokenStream* tokStrm      = *pTokStrm;
     ulong const  encodeLength = 2 + tokLength;
 
     if ( tokStrm->capacity - tokStrm->length < encodeLength )
     {
-        tokStrm = reallocTokenStream(pTokStrm);
+        tokStrm = reallocTokenStream(tokStrm);
+
+        if ( nullptr == tokStrm )
+        {
+            return false;
+        }
+
+        *pTokStrm = tokStrm;
     }
 
     // * Encode
@@ -332,12 +338,6 @@ bool tokStrmSpace
 {
     assert( tokBegin < tokEnd );
 
-    if ( tokEnd <= tokBegin )
-    {
-        fprintf(stderr, "! Logic error: tokStrmSpace: end <= begin\n\n");
-        exit(EXIT_FAILURE);
-    }
-
     // * Validate width
     //
     ulong const tokWidth = tokEnd - tokBegin;
@@ -347,14 +347,21 @@ bool tokStrmSpace
         return false;
     }
 
-    // * Ensure capacity (and exit on realloc failure)
+    // * Ensure capacity
     //
     TokenStream* tokStrm      = *pTokStrm;
     ulong const  encodeLength = 2;
 
     if ( tokStrm->capacity - tokStrm->length < encodeLength )
     {
-        tokStrm = reallocTokenStream(pTokStrm);
+        tokStrm = reallocTokenStream(tokStrm);
+
+        if ( nullptr == tokStrm )
+        {
+            return false;
+        }
+
+        *pTokStrm = tokStrm;
     }
 
     // * Encode
@@ -371,16 +378,23 @@ bool tokStrmSpace
 
 // * tokStrmToken
 //
-void tokStrmToken(TokenStream** pTokStrm, Token type)
+bool tokStrmToken(TokenStream** pTokStrm, Token type)
 {
-    // * Ensure capacity (and exit on realloc failure)
+    // * Ensure capacity
     //
     TokenStream* tokStrm      = *pTokStrm;
     ulong const  encodeLength = 1;
 
     if ( tokStrm->capacity - tokStrm->length < encodeLength )
     {
-        tokStrm = reallocTokenStream(pTokStrm);
+        tokStrm = reallocTokenStream(tokStrm);
+
+        if ( nullptr == tokStrm )
+        {
+            return false;
+        }
+
+        *pTokStrm = tokStrm;
     }
 
     // * Encode
@@ -390,6 +404,8 @@ void tokStrmToken(TokenStream** pTokStrm, Token type)
     p[0] = type;
 
     tokStrm->length += encodeLength;
+
+    return true;
 }
 
 //===-----------------------------------------------------------------------===

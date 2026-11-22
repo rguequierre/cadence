@@ -121,7 +121,7 @@ static_assert( 8 ==  sizeof(TokenStream) );
 
 // * reallocTokenStream
 //
-[[nodiscard]] TokenStream* reallocTokenStream(TokenStream** pTokStrm);
+[[nodiscard]] TokenStream* reallocTokenStream(TokenStream* tokStrm);
 
 //===-----------------------------------------------------------------------===
 // * TokenStream accessors
@@ -173,7 +173,7 @@ bool tokStrmSpace
 
 // * tokStrmToken
 //
-void tokStrmToken(TokenStream** pTokStrm, Token type);
+bool tokStrmToken(TokenStream** pTokStrm, Token type);
 
 //===-----------------------------------------------------------------------===
 // * printTokens
