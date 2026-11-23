@@ -123,6 +123,9 @@ bool tkInit
             case '*':
             case '/':
 
+            case '(':
+            case ')':
+
                 it->type  = type;
                 it->len   = 1;
                 it->width = 1;

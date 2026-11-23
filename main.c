@@ -301,6 +301,45 @@ bool parseInteger(PascalString const* pstr, uint col, int* pValue)
     return true;
 }
 
+// * findClosingParenthesis
+//
+bool findClosingParenthesis(TokenIterator* tkit)
+{
+    assert( '(' == tkit->type );
+
+    uint openingColumn = tkit->col;
+    int  depth         = 0;
+
+    for ( ;; )
+    {
+        if ( '(' == tkit->type )
+        {
+            ++depth;
+        }
+        else if ( ')' == tkit->type )
+        {
+            --depth;
+
+            if ( 0 == depth )
+            {
+                break;
+            }
+        }
+
+        if ( !tkNext(tkit) )
+        {
+            parseError_("Unmatched '('", openingColumn);
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// * parse
+//
+bool parse(Cadence* c, TokenIterator* it);
+
 // * parsePrimary
 //
 bool parsePrimary(Cadence* c, TokenIterator* tkit)
@@ -348,6 +387,31 @@ bool parsePrimary(Cadence* c, TokenIterator* tkit)
             return false;
         }
     }
+    else if ( '(' == tkit->type )
+    {
+        auto endIt = *tkit;
+
+        if ( !findClosingParenthesis(&endIt) )
+        {
+            return false;
+        }
+
+        tkit->end = endIt.p;
+
+        if ( !tkNext(tkit) )
+        {
+            // the successful return of findClosingParenthesis()
+            // means this cannot fail, but logic errors exist
+            assert( false );
+        }
+
+        if ( !parse(c, tkit) )
+        {
+            return false;
+        }
+
+        *tkit = endIt;
+    }
     else
     {
         parseError_("Expected primary expression", tkit->col);
@@ -379,8 +443,7 @@ bool parsePrimary(Cadence* c, TokenIterator* tkit)
 //
 bool parse(Cadence* c, TokenIterator* it)
 {
-    c->reorderTop = 0;
-    c->valTop     = 0;
+    auto reorderBase = c->reorderTop;
 
     if ( !parsePrimary(c, it) )
     {
@@ -396,7 +459,7 @@ bool parse(Cadence* c, TokenIterator* it)
             return false;
         }
 
-        while ( !reorderEmpty(c) )
+        while ( reorderBase < c->reorderTop )
         {
             ReorderOp top;
 
@@ -421,12 +484,10 @@ bool parse(Cadence* c, TokenIterator* it)
         }
     }
 
-    while ( !reorderEmpty(c) )
+    while ( reorderBase < c->reorderTop )
     {
         binOp(c);
     }
-
-    printf("  END OF EXPRESSION\n\n");
 
     return true;
 }
@@ -452,6 +513,9 @@ int main( [[maybe_unused]]  int const  argc,
 
     for ( ;; )
     {
+        c.reorderTop = 0;
+        c.valTop     = 0;
+
         tokStrmReset(tokStrm);
 
         printf("> ");

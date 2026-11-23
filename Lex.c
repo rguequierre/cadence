@@ -124,6 +124,9 @@ bool lex(TokenStream** pTokStrm, char const* begin, char const* const end)
                 case '*':
                 case '/':
 
+                case '(':
+                case ')':
+
                     if ( !tokStrmToken(pTokStrm, *p) )
                     {
                         lexError_("Unable to insert token", line, p);
