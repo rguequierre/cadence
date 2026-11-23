@@ -239,9 +239,71 @@ bool parseBinaryOperator(ReorderOp* op, TokenIterator* tkit)
     return true;
 }
 
+// * parseNegativeInteger
+//
+bool parseNegativeInteger(PascalString const* pstr, uint col, int* pValue)
+{
+    assert( 0 < pstr->len && isDigit(pstr->text[0]) );
+
+    int val = -(pstr->text[0] - '0');
+
+    for ( char const* p = pstr->text + 1, * end = pstr->text + pstr->len ;
+            p < end; ++p )
+    {
+        assert( isDigit(*p) );
+
+        int const digit = *p - '0';
+
+        // INT32_MIN <= (val * 10) - digit
+        //
+        if ( val < (INT32_MIN + digit) / 10 )
+        {
+            parseError_("Negative integer overflow", col);
+            return false;
+        }
+
+        val = (val * 10) - digit;
+    }
+
+    *pValue = val;
+
+    return true;
+}
+
+// * parseInteger
+//
+bool parseInteger(PascalString const* pstr, uint col, int* pValue)
+{
+    assert( 0 < pstr->len);
+
+    int val = 0;
+
+    for ( char const* p = pstr->text, * end = pstr->text + pstr->len ;
+            p < end; ++p )
+    {
+        assert( isDigit(*p) );
+
+        int const digit = *p - '0';
+
+        // (val * 10) + digit <= INT_MAX
+        //
+        if ( (INT32_MAX - digit) / 10 < val )
+        {
+            parseError_("Integer overflow", col);
+            return false;
+        }
+
+        val = (val * 10) + digit;
+    }
+
+    *pValue = val;
+
+    return true;
+}
+
 // * parsePrimary
 //
-bool parsePrimary(Cadence c[static 1], TokenIterator tkit[static 1])
+bool parsePrimary(Cadence* c, TokenIterator* tkit)
 {
     bool negate = false;
 
@@ -256,26 +318,39 @@ bool parsePrimary(Cadence c[static 1], TokenIterator tkit[static 1])
         }
     }
 
-    if ( TOK_INT != tkit->type )
+    if ( TOK_INT == tkit->type )
+    {
+        int value = 0;
+
+        if ( negate )
+        {
+            if ( !parseNegativeInteger(tkStr(tkit), tkit->col, &value) )
+            {
+                return false;
+            }
+
+            printf("  -%.*s\n", tkit->width, tkit->p + 2);
+
+            negate = false;
+        }
+        else
+        {
+            if ( !parseInteger(tkStr(tkit), tkit->col, &value) )
+            {
+                return false;
+            }
+
+            printf("  %.*s\n", tkit->width, tkit->p + 2);
+        }
+
+        if ( !pushVal(c, value) )
+        {
+            return false;
+        }
+    }
+    else
     {
         parseError_("Expected primary expression", tkit->col);
-        return false;
-    }
-
-    printf("  %.*s\n", tkit->width, tkit->p + 2);
-
-    int val = 0;
-
-    for ( char const* p = (char const*)(tkit->p + 2), * end = p + tkit->width ;
-            p < end; ++p )
-    {
-        assert( isDigit(*p) && val <= INT_MAX / 10 - 9 );
-
-        val = (val * 10) + (*p - '0');
-    }
-
-    if ( !pushVal(c, val) )
-    {
         return false;
     }
 
