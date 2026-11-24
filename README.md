@@ -4,7 +4,7 @@ Little more than the very beginnings of an idea for a code interpreter, which I 
 
 ### Foundational Theory
 
-Empirical science teaches us that mathematical and logical theories must be grounded in and representative of observable, measurable, concrete reality. Adapting that lesson, for my own ability trust what I'm trying to do when I am not even remotely an expert in this field, I feel safest if I ground my design decisions upon the observable, measurable, concrete reality of the machine itself, or at least *a* machine. This is something I can trust, especially when I can't trust my own logic to resolve anbiguous or undecidable design questions. I have chosen the 32 bit RISC V ISA as a starting point to represent reality, largely for esthetic and feeling reasons, because although unsuccessful, I am an artist, not a technnologist. All modern machines are nearly identical anyhow, so clarity of ISA and straight up personal preference are just as valid a basis for choice as anything else. Furthermore, not only is the RV32I base instruction set along with the M extension something that I can mentally grasp from the very beginning, the broader design of RISC V is quite simply brilliant and so carefully thought out, it would be a pleasure for me to try to show respect for the work of its designers
+Empirical science teaches us that mathematical and logical theories must be grounded in and representative of observable, measurable, concrete reality. Adapting that lesson, for my own ability to trust what I'm trying to do when I am not even remotely an expert in this field, I feel safest if I ground my design decisions upon the observable, measurable, concrete reality of the machine itself, or at least *a* machine. That is something I can trust, especially when I can't trust my own logic to resolve anbiguous or undecidable design questions. I have chosen the 32 bit RISC V ISA as a starting point to represent reality, largely for esthetic and feeling reasons, because although unsuccessful, I am an artist, not a technnologist. All modern machines are nearly identical anyhow, so clarity of ISA and straight up personal preference are just as valid a basis for choice as anything else. Furthermore, not only is the RV32I base instruction set along with the M extension something that I can mentally grasp from the very beginning, the broader design of RISC V is quite simply brilliant and so carefully thought out, it would be a pleasure for me to try to show respect for the work of its designers
 
 ## v0.001
 
@@ -32,7 +32,7 @@ There are effectively only two categories: primary expressions and binary operat
 ```
 parsePrimary(&tokIter)
 
-while ( !isEnd(&tokIter) )
+while ( !isEnd(tokIter) )
 {
     currOp := parseBinaryOperator(&tokIter)
 
