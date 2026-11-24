@@ -23,7 +23,7 @@ All questions of arithmetic behavior shall be resolved by reference to the expli
 
 ### Theory of Operation
 
-Only binary (infix) operators have meaningful precedence. Everything else can be parsed predictively. Furthermore, binary operator precedence need not imply an AST or any tree-like structure at all, but only a linear syntax stream with operator reordering, conceptually somewhat like B-frames, along with a value stack where each binary operator collapses the top two values to a resulting value. Prefix operators such as negation, the only one defined here thus far, can be parsed predictively, and affect only the value at the top of the stack
+Only binary (infix) operators have meaningful precedence. Everything else can be parsed predictively. Furthermore, binary operator precedence need not imply an AST or any tree-like structure at all, but only a linear syntax stream with operator reordering, conceptually somewhat like I- or P-frames, along with a value stack where each binary operator collapses the top two values to a resulting value. Prefix operators such as negation, the only one defined here thus far, can be parsed predictively, and affect only the value at the top of the stack
 
 Subexpressions grouped in parentheses are treated somewhat conceptually like subordinate clauses in human language: nested, but not properly hierarchical. All expressions place or leave a single 32 bit integer value on the top of the value stack, and parenthetically grouped subexpressions are no different
 
