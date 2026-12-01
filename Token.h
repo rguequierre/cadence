@@ -21,7 +21,9 @@
 #include <PascalString.h>
 
 //===-----------------------------------------------------------------------===
+//
 // * Token
+//
 //===-----------------------------------------------------------------------===
 
 typedef enum Token : uint8
@@ -50,7 +52,9 @@ Token;
 bool isWhiteSpace(Token type);
 
 //===-----------------------------------------------------------------------===
+//
 // * TokenIterator
+//
 //===-----------------------------------------------------------------------===
 
 typedef struct TokenIterator
@@ -66,29 +70,29 @@ TokenIterator;
 
 // * tkStr
 //
-PascalString const* tkStr(TokenIterator const it[static 1]);
+PascalString const* tkStr(TokenIterator const* it);
 
 // * tkIsEnd
 //
-bool tkIsEnd(TokenIterator const it[static 1]);
+bool tkIsEnd(TokenIterator const* it);
 
 // * tkInit
 //
 bool tkInit
 (
-    TokenIterator it[static 1],
-    uint8 const*  tk,
-    uint8 const*  end,
-    uint          col
+    TokenIterator* it,
+    uint8 const*   tk,
+    uint8 const*   end,
+    uint           col
 );
 
 // * tkNextInner
 //
-bool tkNextInner(TokenIterator it[static 1]);
+bool tkNextInner(TokenIterator* it);
 
 // * tkNext
 //
-bool tkNext(TokenIterator it[static 1]);
+bool tkNext(TokenIterator* it);
 
 //===-----------------------------------------------------------------------===
 //

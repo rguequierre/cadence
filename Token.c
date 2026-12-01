@@ -40,14 +40,14 @@ bool isWhiteSpace(Token type)
 
 // * tkIsWhiteSpace
 //
-bool tkIsWhiteSpace(TokenIterator const it[static 1])
+bool tkIsWhiteSpace(TokenIterator const* it)
 {
     return isWhiteSpace(it->type);
 }
 
 // * tkStr
 //
-PascalString const* tkStr(TokenIterator const it[static 1])
+PascalString const* tkStr(TokenIterator const* it)
 {
     assert( TOK_INT == it->type );
 
@@ -56,7 +56,7 @@ PascalString const* tkStr(TokenIterator const it[static 1])
 
 // * tkIsEnd
 //
-bool tkIsEnd(TokenIterator const it[static 1])
+bool tkIsEnd(TokenIterator const* it)
 {
     return ( it->end <= it->p );
 }
@@ -65,24 +65,20 @@ bool tkIsEnd(TokenIterator const it[static 1])
 //
 bool tkInit
 (
-    TokenIterator it[static 1],
-    uint8 const*  tk,
-    uint8 const*  end,
-    uint          col
+    TokenIterator* it,
+    uint8 const*   tk,
+    uint8 const*   end,
+    uint           col
 )
 {
+    assert( tk <= end );
+
     it->p     = tk;
     it->end   = end;
     it->type  = TOK_INVALID;
     it->len   = 0;
     it->col   = col;
     it->width = 0;
-
-    if ( end < tk )
-    {
-        puts("! tkInit: end < tk\n");
-        return false;
-    }
 
     if ( tk == end )
     {
@@ -143,7 +139,7 @@ bool tkInit
 
 // * tkNextInner
 //
-bool tkNextInner(TokenIterator it[static 1])
+bool tkNextInner(TokenIterator* it)
 {
     if ( tkIsEnd(it) ) {
         return false;
@@ -155,7 +151,7 @@ bool tkNextInner(TokenIterator it[static 1])
 
 // * tkNext
 //
-bool tkNext(TokenIterator it[static 1])
+bool tkNext(TokenIterator* it)
 {
     if ( !tkNextInner(it) ) {
         return false;
@@ -199,6 +195,11 @@ bool tkNext(TokenIterator it[static 1])
     //
     uint32 const defaultSize = 4096;
     TokenStream* tokStrm     = malloc(defaultSize);
+
+    if ( nullptr == tokStrm )
+    {
+        return nullptr;
+    }
 
     tokStrm->capacity = defaultSize - sizeof(TokenStream);
     tokStrm->length   = 0;
@@ -277,6 +278,34 @@ void tokStrmReset(TokenStream* tokStrm)
 // * TokenStream writing
 //===-----------------------------------------------------------------------===
 
+// * verifyCapacity_
+//
+static TokenStream* verifyCapacity_
+(
+    TokenStream**   pTokStrm,
+    uint32          appendSize
+)
+{
+    auto tokStrm = *pTokStrm;
+
+    if ( appendSize <= tokStrm->capacity - tokStrm->length )
+    {
+        return tokStrm;
+    }
+
+    tokStrm = reallocTokenStream(tokStrm);
+
+    if ( nullptr == tokStrm )
+    {
+        puts("! Failed to resize token stream\n");
+        return nullptr;
+    }
+
+    *pTokStrm = tokStrm;
+
+    return tokStrm;
+}
+
 // * tokStrmLiteral
 //
 bool tokStrmLiteral
@@ -300,19 +329,12 @@ bool tokStrmLiteral
 
     // * Ensure capacity
     //
-    TokenStream* tokStrm      = *pTokStrm;
-    ulong const  encodeLength = 2 + tokLength;
+    uint32 const encodeLength = 2 + (uint32)tokLength;
+    TokenStream* tokStrm      = verifyCapacity_(pTokStrm, encodeLength);
 
-    if ( tokStrm->capacity - tokStrm->length < encodeLength )
+    if ( nullptr == tokStrm )
     {
-        tokStrm = reallocTokenStream(tokStrm);
-
-        if ( nullptr == tokStrm )
-        {
-            return false;
-        }
-
-        *pTokStrm = tokStrm;
+        return false;
     }
 
     // * Encode
@@ -352,19 +374,11 @@ bool tokStrmSpace
 
     // * Ensure capacity
     //
-    TokenStream* tokStrm      = *pTokStrm;
-    ulong const  encodeLength = 2;
+    TokenStream* tokStrm = verifyCapacity_(pTokStrm, 2);
 
-    if ( tokStrm->capacity - tokStrm->length < encodeLength )
+    if ( nullptr == tokStrm )
     {
-        tokStrm = reallocTokenStream(tokStrm);
-
-        if ( nullptr == tokStrm )
-        {
-            return false;
-        }
-
-        *pTokStrm = tokStrm;
+        return false;
     }
 
     // * Encode
@@ -374,7 +388,7 @@ bool tokStrmSpace
     p[0] = type;
     p[1] = (uint8)tokWidth;
 
-    tokStrm->length += encodeLength;
+    tokStrm->length += 2;
 
     return true;
 }
@@ -385,19 +399,11 @@ bool tokStrmToken(TokenStream** pTokStrm, Token type)
 {
     // * Ensure capacity
     //
-    TokenStream* tokStrm      = *pTokStrm;
-    ulong const  encodeLength = 1;
+    TokenStream* tokStrm = verifyCapacity_(pTokStrm, 1);
 
-    if ( tokStrm->capacity - tokStrm->length < encodeLength )
+    if ( nullptr == tokStrm )
     {
-        tokStrm = reallocTokenStream(tokStrm);
-
-        if ( nullptr == tokStrm )
-        {
-            return false;
-        }
-
-        *pTokStrm = tokStrm;
+        return false;
     }
 
     // * Encode
@@ -406,7 +412,7 @@ bool tokStrmToken(TokenStream** pTokStrm, Token type)
 
     p[0] = type;
 
-    tokStrm->length += encodeLength;
+    tokStrm->length += 1;
 
     return true;
 }
