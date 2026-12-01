@@ -4,7 +4,7 @@ Little more than the very beginnings of an idea for a code interpreter, which I 
 
 ### Foundational Theory
 
-Empirical science teaches us that mathematical and logical theories must be grounded in and representative of observable, measurable, concrete reality. Adapting that lesson, for my own ability trust what I'm trying to do when I am not even remotely an expert in this field, I feel safest if I ground my design decisions upon the observable, measurable, concrete reality of the machine itself, or at least *a* machine. This is something I can trust, especially when I can't trust my own logic to resolve anbiguous or undecidable design questions. I have chosen the 32 bit RISC V ISA as a starting point to represent reality, largely for esthetic and feeling reasons, because although unsuccessful, I am an artist, not a technnologist. All modern machines are nearly identical anyhow, so clarity of ISA and straight up personal preference are just as valid a basis for choice as anything else. Furthermore, not only is the RV32I base instruction set along with the M extension something that I can mentally grasp from the very beginning, the broader design of RISC V is quite simply brilliant and so carefully thought out, it would be a pleasure for me to try to show respect for the work of its designers
+Empirical science teaches us that mathematical and logical theories must be grounded in and representative of observable, measurable, concrete reality. Adapting that lesson, for my own ability to trust what I'm trying to do when I am not even remotely an expert in this field, I feel safest if I ground my design decisions upon the observable, measurable, concrete reality of the machine itself, or at least *a* machine. That is something I can trust, especially when I can't trust my own logic to resolve anbiguous or undecidable design questions. I have chosen the 32 bit RISC V ISA as a starting point to represent reality, largely for esthetic and feeling reasons, because although unsuccessful, I am an artist, not a technnologist. All modern machines are nearly identical anyhow, so clarity of ISA and straight up personal preference are just as valid a basis for choice as anything else. Furthermore, not only is the RV32I base instruction set along with the M extension something that I can mentally grasp from the very beginning, the broader design of RISC V is quite simply brilliant and so carefully thought out, it would be a pleasure for me to try to show respect for the work of its designers
 
 ## v0.001
 
@@ -23,7 +23,7 @@ All questions of arithmetic behavior shall be resolved by reference to the expli
 
 ### Theory of Operation
 
-Only binary (infix) operators have meaningful precedence. Everything else can be parsed predictively. Furthermore, binary operator precedence need not imply an AST or any tree-like structure at all, but only a linear syntax stream with operator reordering, conceptually somewhat like B-frames, along with a value stack where each binary operator collapses the top two values to a resulting value. Prefix operators such as negation, the only one defined here thus far, can be parsed predictively, and affect only the value at the top of the stack
+Only binary (infix) operators have meaningful precedence. Everything else can be parsed predictively. Furthermore, binary operator precedence need not imply an AST or any tree-like structure at all, but only a linear syntax stream with operator reordering, conceptually somewhat like I- or P-frames, along with a value stack where each binary operator collapses the top two values to a resulting value. Prefix operators such as negation, the only one defined here thus far, can be parsed predictively, and affect only the value at the top of the stack
 
 Subexpressions grouped in parentheses are treated somewhat conceptually like subordinate clauses in human language: nested, but not properly hierarchical. All expressions place or leave a single 32 bit integer value on the top of the value stack, and parenthetically grouped subexpressions are no different
 
@@ -32,7 +32,7 @@ There are effectively only two categories: primary expressions and binary operat
 ```
 parsePrimary(&tokIter)
 
-while ( !isEnd(&tokIter) )
+while ( !isEnd(tokIter) )
 {
     currOp := parseBinaryOperator(&tokIter)
 
