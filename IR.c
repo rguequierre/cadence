@@ -28,6 +28,20 @@
 //
 //===-----------------------------------------------------------------------===
 
+// * opVal
+//
+int32 opVal(OpIterator const* it)
+{
+    assert( OP_LI == it->type );
+
+    int32 val =  it->p[1];
+    val = (val << 8) | it->p[2];
+    val = (val << 8) | it->p[3];
+    val = (val << 8) | it->p[4];
+
+    return val;
+}
+
 // * opIsEnd
 //
 bool opIsEnd(OpIterator const* it)
@@ -161,6 +175,42 @@ bool opNext(OpIterator* it)
     irStrm->capacity = newSize - sizeof(IRStream);
 
     return irStrm;
+}
+
+//===-----------------------------------------------------------------------===
+// * IRStream accessors
+//===-----------------------------------------------------------------------===
+
+// * irStrmBegin
+//
+uint8 const* irStrmBegin(IRStream const* irStrm)
+{
+    return irStrm->data;
+}
+
+// * irStrmEnd
+//
+uint8 const* irStrmEnd(IRStream const* irStrm)
+{
+    return irStrm->data + irStrm->length;
+}
+
+//===-----------------------------------------------------------------------===
+// * IRStream utilities
+//===-----------------------------------------------------------------------===
+
+// * irStrmIterate
+//
+bool irStrmIterate(IRStream const* irStrm, OpIterator* it)
+{
+    return opInit( it, irStrmBegin(irStrm), irStrmEnd(irStrm) );
+}
+
+// * irStrmReset
+//
+void irStrmReset(IRStream* irStrm)
+{
+    irStrm->length = 0;
 }
 
 //===-----------------------------------------------------------------------===

@@ -47,13 +47,79 @@ ReorderOp;
 
 typedef struct Cadence
 {
-    ReorderOp   reorderOps[UINT8_MAX];
-    uint8       reorderTop;
+    ReorderOp       reorderOps[UINT8_MAX];
+    uint8           reorderTop;
 
-    int         vals[UINT8_MAX];
-    uint8       valTop;
+    int             vals[UINT8_MAX];
+    uint8           valTop;
+
+    TokenStream*    tokStrm;
+    IRStream*       irStrm;
 }
 Cadence;
+
+// * deallocCadence
+//
+[[nodiscard]] Cadence* deallocCadence(Cadence* c)
+{
+    c->tokStrm = deallocTokenStream(c->tokStrm);
+    c->irStrm  = deallocIRStream(c->irStrm);
+
+    free(c);
+
+    return nullptr;
+}
+
+// * allocCadence
+//
+[[nodiscard]] Cadence* allocCadence(void)
+{
+    Cadence* c = calloc( 1, sizeof(Cadence) );
+
+    if ( nullptr == c )
+    {
+        return nullptr;
+    }
+
+    c->tokStrm = allocTokenStream();
+
+    if ( nullptr == c->tokStrm )
+    {
+        goto error1;
+    }
+
+    c->irStrm = allocIRStream();
+
+    if ( nullptr == c->irStrm )
+    {
+        goto error2;
+    }
+
+    return c;
+
+    // * Cleanup on error
+    //
+error2:
+
+    c->tokStrm = deallocTokenStream(c->tokStrm);
+
+error1:
+
+    free(c);
+
+    return nullptr;
+}
+
+// * cdncReset
+//
+void cdncReset(Cadence* c)
+{
+    tokStrmReset(c->tokStrm);
+    irStrmReset(c->irStrm);
+
+    c->reorderTop = 0;
+    c->valTop     = 0;
+}
 
 // * Value stack
 //
@@ -367,7 +433,7 @@ bool parsePrimary(Cadence* c, TokenIterator* tkit)
             }
         }
 
-        if ( !pushVal(c, value) )
+        if ( !irStrmImmediate(&c->irStrm, value) )
         {
             return false;
         }
@@ -405,7 +471,10 @@ bool parsePrimary(Cadence* c, TokenIterator* tkit)
 
     if ( negate )
     {
-        c->vals[c->valTop-1] = -c->vals[c->valTop-1];
+        if ( !irStrmOp(&c->irStrm, OP_NEGATE) )
+        {
+            return false;
+        }
     }
 
     if ( !tkNext(tkit) )
@@ -439,7 +508,7 @@ bool parse(Cadence* c, TokenIterator* it)
 
         while ( reorderBase < c->reorderTop )
         {
-            ReorderOp top;
+            ReorderOp top = { OP_INVALID, 0 };
 
             reorderTop(c, &top);
 
@@ -448,7 +517,12 @@ bool parse(Cadence* c, TokenIterator* it)
                 break;
             }
 
-            binOp(c);
+            if ( !irStrmOp(&c->irStrm, top.type) )
+            {
+                return false;
+            }
+
+            --c->reorderTop;
         }
 
         if ( !pushReorderOp(c, &currOp) )
@@ -464,14 +538,16 @@ bool parse(Cadence* c, TokenIterator* it)
 
     while ( reorderBase < c->reorderTop )
     {
-        binOp(c);
-    }
+        ReorderOp top = { OP_INVALID, 0 };
 
-    if ( 0 == reorderBase )
-    {
-        assert( 1 == c->valTop );
+        reorderTop(c, &top);
 
-        printf(": %d\n\n", c->vals[0] );
+        if ( !irStrmOp(&c->irStrm, top.type) )
+        {
+            return false;
+        }
+
+        --c->reorderTop;
     }
 
     return true;
@@ -484,13 +560,12 @@ bool parse(Cadence* c, TokenIterator* it)
 int main( [[maybe_unused]]  int const  argc,
           [[maybe_unused]] char const* argv[argc+1] )
 {
-    auto tokStrm = allocTokenStream();
+    auto c = allocCadence();
 
-    if ( nullptr == tokStrm ) {
+    if ( nullptr == c )
+    {
         return EXIT_FAILURE;
     }
-
-    Cadence c = {};
 
     size_t lineCapacity = 0;
     char*  line         = nullptr;
@@ -498,10 +573,7 @@ int main( [[maybe_unused]]  int const  argc,
 
     for ( ;; )
     {
-        c.reorderTop = 0;
-        c.valTop     = 0;
-
-        tokStrmReset(tokStrm);
+        cdncReset(c);
 
         printf("> ");
 
@@ -544,19 +616,21 @@ int main( [[maybe_unused]]  int const  argc,
 
         // * Lex
         //
-        if ( lex(&tokStrm, line, line+len) )
+        if ( lex(&c->tokStrm, line, line+len) )
         {
             TokenIterator it = {};
 
-            if ( !tokStrmIterate(tokStrm, &it) )
+            if ( !tokStrmIterate(c->tokStrm, &it) )
             {
                 puts("! Invalid token stream\n");
                 exit(EXIT_FAILURE);
             }
 
-            parse(&c, &it);
-
-            // printTokens(tokStrm);
+            if ( parse(c, &it) )
+            {
+                // TODO: Interpret IR stream
+                puts("- Parsed expression\n");
+            }
         }
     }
 
@@ -567,7 +641,7 @@ int main( [[maybe_unused]]  int const  argc,
     free(line);
     line = nullptr;
 
-    tokStrm = deallocTokenStream(tokStrm);
+    c = deallocCadence(c);
 
     return result;
 }

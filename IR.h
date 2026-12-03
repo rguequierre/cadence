@@ -73,6 +73,10 @@ typedef struct OpIterator
 }
 OpIterator;
 
+// * opVal
+//
+int32 opVal(OpIterator const* it);
+
 // * opIsEnd
 //
 bool opIsEnd(OpIterator const* it);
@@ -122,6 +126,30 @@ static_assert( 8 ==  sizeof(IRStream) );
 // * reallocIRStream
 //
 [[nodiscard]] IRStream* reallocIRStream(IRStream* irStrm);
+
+//===-----------------------------------------------------------------------===
+// * IRStream accessors
+//===-----------------------------------------------------------------------===
+
+// * irStrmBegin
+//
+uint8 const* irStrmBegin(IRStream const* irStrm);
+
+// * irStrmEnd
+//
+uint8 const* irStrmEnd(IRStream const* irStrm);
+
+//===-----------------------------------------------------------------------===
+// * IRStream utilities
+//===-----------------------------------------------------------------------===
+
+// * irStrmIterate
+//
+bool irStrmIterate(IRStream const* irStrm, OpIterator* it);
+
+// * irStrmReset
+//
+void irStrmReset(IRStream* irStrm);
 
 //===-----------------------------------------------------------------------===
 // * IRStream writing
