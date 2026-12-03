@@ -183,17 +183,16 @@ void reorderTop(Cadence const* c, ReorderOp* op)
 
 // * binOp
 //
-void binOp(Cadence* c)
+void binOp(Cadence* c, Operator op)
 {
-    assert( !reorderEmpty(c) && 2 <= c->valTop );
+    assert( 2 <= c->valTop );
 
-    int  const rhs = c->vals[c->valTop-1];
-    int  const lhs = c->vals[c->valTop-2];
-    auto const op  = c->reorderOps[c->reorderTop-1];
+    int const rhs = c->vals[c->valTop-1];
+    int const lhs = c->vals[c->valTop-2];
 
     int result = 0;
 
-    switch ( op.type )
+    switch ( op )
     {
         case OP_ADD:
             result = lhs + rhs;
@@ -218,8 +217,7 @@ void binOp(Cadence* c)
             exit(EXIT_FAILURE);
     }
 
-    c->reorderTop -= 1;
-    c->valTop     -= 1;
+    c->valTop -= 1;
 
     c->vals[c->valTop-1] = result;
 }
@@ -508,8 +506,7 @@ bool parse(Cadence* c, TokenIterator* it)
 
         while ( reorderBase < c->reorderTop )
         {
-            ReorderOp top = { OP_INVALID, 0 };
-
+            ReorderOp top;
             reorderTop(c, &top);
 
             if ( top.precedence < currOp.precedence )
@@ -538,8 +535,7 @@ bool parse(Cadence* c, TokenIterator* it)
 
     while ( reorderBase < c->reorderTop )
     {
-        ReorderOp top = { OP_INVALID, 0 };
-
+        ReorderOp top;
         reorderTop(c, &top);
 
         if ( !irStrmOp(&c->irStrm, top.type) )
@@ -549,6 +545,65 @@ bool parse(Cadence* c, TokenIterator* it)
 
         --c->reorderTop;
     }
+
+    return true;
+}
+
+//===-----------------------------------------------------------------------===
+// * interpret
+//===-----------------------------------------------------------------------===
+
+bool interpret(Cadence* c)
+{
+    OpIterator it;
+
+    if ( !irStrmIterate(c->irStrm, &it) )
+    {
+        return false;
+    }
+
+    while ( !opIsEnd(&it) )
+    {
+        switch ( it.type )
+        {
+            case OP_NEGATE:
+
+                c->vals[c->valTop-1] = -c->vals[c->valTop-1];
+                break;
+
+            case OP_ADD:
+            case OP_SUB:
+            case OP_MUL:
+            case OP_DIV:
+
+                binOp(c, it.type);
+                break;
+
+            case OP_LI:
+
+                if ( !pushVal(c, opVal(&it)) )
+                {
+                    return false;
+                }
+
+                break;
+
+            default:
+
+                puts("! Invalid operation\n");
+                assert( false );
+                exit(EXIT_FAILURE);
+        }
+
+        if ( !opNext(&it) )
+        {
+            return false;
+        }
+    }
+
+    assert( 1 == c->valTop );
+
+    printf("  %d\n\n", c->vals[0]);
 
     return true;
 }
@@ -628,8 +683,7 @@ int main( [[maybe_unused]]  int const  argc,
 
             if ( parse(c, &it) )
             {
-                // TODO: Interpret IR stream
-                puts("- Parsed expression\n");
+                interpret(c);
             }
         }
     }
