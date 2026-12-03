@@ -30,7 +30,7 @@ typedef enum Operator : uint8
     // * Zero-length operators
     //
     OP_INVALID  = 0,
-    OP_EOS      = 1,
+    OP_END      = 1,
 
     // * Single byte operators
     //
@@ -42,12 +42,15 @@ typedef enum Operator : uint8
 
     // * Single byte operators - binary
     //
+    OP_BINARY_BEGIN = 3,
+
     OP_ADD      = 3,
     OP_SUB      = 4,
     OP_MUL      = 5,
     OP_DIV      = 6,
 
-    OP_SINGLE_BYTE_END = 7,
+    OP_BINARY_END      = 7,
+    OP_SINGLE_BYTE_END = OP_BINARY_END,
 
     // * Multi-byte operators
     //
@@ -119,4 +122,16 @@ static_assert( 8 ==  sizeof(IRStream) );
 // * reallocIRStream
 //
 [[nodiscard]] IRStream* reallocIRStream(IRStream* irStrm);
+
+//===-----------------------------------------------------------------------===
+// * IRStream writing
+//===-----------------------------------------------------------------------===
+
+// * isStrmImmediate
+//
+bool irStrmImmediate(IRStream** pIRStrm, int32 imm);
+
+// * irStrmOp
+//
+bool irStrmOp(IRStream** pIRStrm, Operator op);
 

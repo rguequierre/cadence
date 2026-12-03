@@ -19,6 +19,7 @@
 #include <PascalString.h>
 #include <Token.h>
 #include <Lex.h>
+#include <IR.h>
 
 #include <assert.h>
 #include <stdio.h>
@@ -28,23 +29,13 @@
 #include <string.h>
 
 //===-----------------------------------------------------------------------===
-// * BinaryOperator
-//===-----------------------------------------------------------------------===
-
-typedef enum BinaryOperator : uint8
-{
-    BINOP_INVALID   = 0,
-}
-BinaryOperator;
-
-//===-----------------------------------------------------------------------===
 // * ReorderOp
 //===-----------------------------------------------------------------------===
 
 typedef struct ReorderOp
 {
-    BinaryOperator  type;
-    uint8           precedence;
+    Operator    type;
+    uint8       precedence;
 }
 ReorderOp;
 
@@ -134,31 +125,29 @@ void binOp(Cadence* c)
     int  const lhs = c->vals[c->valTop-2];
     auto const op  = c->reorderOps[c->reorderTop-1];
 
-    printf("   %c      : ", (char)op.type);
-    printVals(c);
-
     int result = 0;
 
-    switch ( (uint8)op.type )
+    switch ( op.type )
     {
-        case '+':
+        case OP_ADD:
             result = lhs + rhs;
             break;
 
-        case '-':
+        case OP_SUB:
             result = lhs - rhs;
             break;
 
-        case '*':
+        case OP_MUL:
             result = lhs * rhs;
             break;
 
-        case '/':
+        case OP_DIV:
             result = lhs / rhs;
             break;
 
         default:
 
+            puts("! Invalid binary operator\n");
             assert( false );
             exit(EXIT_FAILURE);
     }
@@ -167,10 +156,6 @@ void binOp(Cadence* c)
     c->valTop     -= 1;
 
     c->vals[c->valTop-1] = result;
-
-    printf(" : ");
-    printVals(c);
-    printf("\n");
 }
 
 //===-----------------------------------------------------------------------===
@@ -205,19 +190,23 @@ bool parseBinaryOperator(ReorderOp* op, TokenIterator* tkit)
     switch ( type )
     {
         case '+':
-        case '-':
-
-            op->type       = type;
+            op->type       = OP_ADD;
             op->precedence = 2;
+            break;
 
+        case '-':
+            op->type       = OP_SUB;
+            op->precedence = 2;
             break;
 
         case '*':
-        case '/':
-
-            op->type       = type;
+            op->type       = OP_MUL;
             op->precedence = 3;
+            break;
 
+        case '/':
+            op->type       = OP_DIV;
+            op->precedence = 3;
             break;
 
         default:
@@ -368,8 +357,6 @@ bool parsePrimary(Cadence* c, TokenIterator* tkit)
                 return false;
             }
 
-            printf("  -%.*s\n", tkit->width, tkit->p + 2);
-
             negate = false;
         }
         else
@@ -378,8 +365,6 @@ bool parsePrimary(Cadence* c, TokenIterator* tkit)
             {
                 return false;
             }
-
-            printf("  %.*s\n", tkit->width, tkit->p + 2);
         }
 
         if ( !pushVal(c, value) )
@@ -420,14 +405,7 @@ bool parsePrimary(Cadence* c, TokenIterator* tkit)
 
     if ( negate )
     {
-        printf("   NEGATE : ");
-        printVals(c);
-
         c->vals[c->valTop-1] = -c->vals[c->valTop-1];
-
-        printf(" : ");
-        printVals(c);
-        printf("\n");
     }
 
     if ( !tkNext(tkit) )
@@ -452,7 +430,7 @@ bool parse(Cadence* c, TokenIterator* it)
 
     while ( !tkIsEnd(it) )
     {
-        ReorderOp currOp = { BINOP_INVALID, 0 };
+        ReorderOp currOp = { OP_INVALID, 0 };
 
         if ( !parseBinaryOperator(&currOp, it) )
         {
@@ -487,6 +465,13 @@ bool parse(Cadence* c, TokenIterator* it)
     while ( reorderBase < c->reorderTop )
     {
         binOp(c);
+    }
+
+    if ( 0 == reorderBase )
+    {
+        assert( 1 == c->valTop );
+
+        printf(": %d\n\n", c->vals[0] );
     }
 
     return true;

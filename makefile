@@ -16,7 +16,7 @@ Token.o: Token.h PascalString.h
 Lex.o: Lex.h Token.h PascalString.h
 IR.o: IR.h
 
-main.o: PascalString.h Token.h
+main.o: PascalString.h Token.h Lex.h IR.h
 
 .PHONY: run
 run: $(target)
@@ -24,5 +24,5 @@ run: $(target)
 
 .PHONY: clean
 clean:
-	rm -f $(target) *.o
+	rm -f $(target) *.o *.core
 

@@ -53,7 +53,7 @@ bool opInit
 
     if ( op == end )
     {
-        it->type = OP_EOS;
+        it->type = OP_END;
         return true;
     }
 
@@ -162,4 +162,101 @@ bool opNext(OpIterator* it)
 
     return irStrm;
 }
+
+//===-----------------------------------------------------------------------===
+// * IRStream writing
+//===-----------------------------------------------------------------------===
+
+// * verifyCapacity_
+//
+static IRStream* verifyCapacity_
+(
+    IRStream**  pIRStrm,
+    uint32      appendSize
+)
+{
+    auto irStrm = *pIRStrm;
+
+    if ( appendSize <= irStrm->capacity - irStrm->length )
+    {
+        return irStrm;
+    }
+
+    irStrm = reallocIRStream(irStrm);
+
+    if ( nullptr == irStrm )
+    {
+        puts("! Failed to resize IR stream\n");
+        return nullptr;
+    }
+
+    *pIRStrm = irStrm;
+
+    return irStrm;
+}
+
+// * VarInt
+//
+typedef union VarInt
+{
+    int32   s;
+    uint32  u;
+}
+VarInt;
+
+// * isStrmImmediate
+//
+bool irStrmImmediate(IRStream** pIRStrm, int32 imm)
+{
+    // * Ensure capacity
+    //
+    IRStream* irStrm = verifyCapacity_(pIRStrm, 5);
+
+    if ( nullptr == irStrm )
+    {
+        return false;
+    }
+
+    // * Encode
+    //
+    uint8* p   = irStrm->data + irStrm->length;
+    VarInt val = { .s = imm };
+
+    p[0] = OP_LI;
+    p[1] = (uint8)((val.u >> 24) & 0xFF);
+    p[2] = (uint8)((val.u >> 16) & 0xFF);
+    p[3] = (uint8)((val.u >>  8) & 0xFF);
+    p[4] = (uint8)( val.u        & 0xFF);
+
+    irStrm->length += 5;
+
+    return true;
+}
+
+// * irStrmOp
+//
+bool irStrmOp(IRStream** pIRStrm, Operator op)
+{
+    assert( OP_SINGLE_BYTE_BEGIN <= op && op < OP_SINGLE_BYTE_END );
+
+    // * Ensure capacity
+    //
+    IRStream* irStrm = verifyCapacity_(pIRStrm, 1);
+
+    if ( nullptr == irStrm )
+    {
+        return false;
+    }
+
+    // * Encode
+    //
+    uint8* p = irStrm->data + irStrm->length;
+
+    p[0] = op;
+
+    irStrm->length += 1;
+
+    return true;
+}
+
 

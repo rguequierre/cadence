@@ -31,7 +31,7 @@ typedef enum Token : uint8
     // * zero-length tokens
     //
     TOK_INVALID = 0,
-    TOK_EOT     = 1,
+    TOK_END     = 1,
 
     // * single byte tokens
     //

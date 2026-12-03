@@ -82,7 +82,7 @@ bool tkInit
 
     if ( tk == end )
     {
-        it->type = TOK_EOT;
+        it->type = TOK_END;
         return true;
     }
 
@@ -468,7 +468,7 @@ bool printTokens(TokenStream const* tokStrm)
         }
     }
 
-    assert( TOK_EOT == it.type && it.p == it.end );
+    assert( TOK_END == it.type && it.p == it.end );
 
     puts("\n");
 
