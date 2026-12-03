@@ -145,12 +145,14 @@ void printVals(Cadence const* c)
         return;
     }
 
-    printf("%d", c->vals[0]);
+    printf(" %d", c->vals[0]);
 
     for (uint8 iv = 1; iv < c->valTop; ++iv)
     {
         printf(", %d", c->vals[iv]);
     }
+
+    printf("\n");
 }
 
 // * Reorder operation stack
@@ -569,24 +571,45 @@ bool interpret(Cadence* c)
             case OP_NEGATE:
 
                 c->vals[c->valTop-1] = -c->vals[c->valTop-1];
+                printf("  negate         :");
                 break;
 
             case OP_ADD:
+
+                binOp(c, it.type);
+                printf("  add            :");
+                break;
+
             case OP_SUB:
+
+                binOp(c, it.type);
+                printf("  sub            :");
+                break;
+
             case OP_MUL:
+
+                binOp(c, it.type);
+                printf("  mul            :");
+                break;
+
             case OP_DIV:
 
                 binOp(c, it.type);
+                printf("  div            :");
                 break;
 
             case OP_LI:
+            {
+                int32 val = opVal(&it);
 
-                if ( !pushVal(c, opVal(&it)) )
+                if ( !pushVal(c, val) )
                 {
                     return false;
                 }
 
+                printf("  li %-11d :", val);
                 break;
+            }
 
             default:
 
@@ -594,6 +617,8 @@ bool interpret(Cadence* c)
                 assert( false );
                 exit(EXIT_FAILURE);
         }
+
+        printVals(c);
 
         if ( !opNext(&it) )
         {
@@ -603,7 +628,7 @@ bool interpret(Cadence* c)
 
     assert( 1 == c->valTop );
 
-    printf("  %d\n\n", c->vals[0]);
+    printf("\n  %d\n\n", c->vals[0]);
 
     return true;
 }
