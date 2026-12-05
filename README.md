@@ -83,7 +83,7 @@ To be further described. Briefly, the appropriate "fundamental unit of inspectio
 
 ### IR/Bytecode
 
-To be further described. Operating on a value stack, it is in a way "headless", and thus the anithesis of SSA, because temporary values are unnamed. Eventually it will have operations to update symbol tables and the data stack which will be separate from the value stack
+To be further described. Operating on a value stack, it is in a way "headless", and thus the anithesis of SSA, because temporary values are unnamed. Eventually it will have instructions to update symbol tables and a data stack which will be separate from the value stack
 
 ## Undefined Behavior
 
